@@ -7,10 +7,10 @@
   'use strict';
 
   const STORAGE_KEYS = {
-    products: 'vanity_organizer_products_v1',
-    weekly: 'vanity_organizer_weekly_v1',
-    checks: 'vanity_organizer_daily_checks_v1',
-    lastSync: 'vanity_organizer_last_sync_v1',
+    products: 'vanity_organizer_products_v2',
+    weekly: 'vanity_organizer_weekly_v2',
+    checks: 'vanity_organizer_daily_checks_v2',
+    lastSync: 'vanity_organizer_last_sync_v2',
   };
 
   const DATA = window.VANITY_DATA;
@@ -83,11 +83,11 @@
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.date === TODAY_ISO) {
-          return parsed;
+          return { am: {}, pm: {}, makeup: {}, hairBody: {}, ...parsed };
         }
       }
     } catch (_) {}
-    return { date: TODAY_ISO, am: {}, pm: {}, makeup: {} };
+    return { date: TODAY_ISO, am: {}, pm: {}, makeup: {}, hairBody: {} };
   }
 
   function saveDailyChecks() {
@@ -119,15 +119,27 @@
 
   function getStepOrder(category) {
     const match = String(category || '').match(/^(\d+)/);
-    return match ? parseInt(match[1], 10) : 99;
+    if (match) return parseInt(match[1], 10);
+    const lower = String(category || '').toLowerCase();
+    if (lower.includes('body')) return 20;
+    if (lower.includes('hair')) return 30;
+    return 99;
   }
 
   function computeFreshness(product) {
     if (product.status === 'Finished') {
       return { label: 'Finished', tone: 'neutral', daysLeft: null, detail: 'Marked finished' };
     }
-    if (!product.dateOpened || product.status === 'Unopened Backup') {
+    if (product.status === 'Unopened Backup') {
       return { label: 'Unopened', tone: 'slate', daysLeft: null, detail: 'Not opened yet' };
+    }
+    if (!product.dateOpened) {
+      return {
+        label: 'Add Open Date',
+        tone: 'neutral',
+        daysLeft: null,
+        detail: `${product.shelfLifeMonths || 12}M PAO · Click Edit to log open date`,
+      };
     }
     const opened = new Date(product.dateOpened + 'T00:00:00');
     if (Number.isNaN(opened.getTime())) {
@@ -177,6 +189,13 @@
     return state.products.filter((p) => p.status !== 'Finished');
   }
 
+  function getDisplayTitle(p) {
+    if (p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase())) {
+      return `${p.brand} ${p.name}`;
+    }
+    return p.name;
+  }
+
   function getFocusMeta(focusName) {
     return (
       DATA.focusOptions.find((f) => f.name === focusName) || {
@@ -222,22 +241,19 @@
 
     const skincareCount = active.filter((p) => p.type === 'Skincare').length;
     const makeupCount = active.filter((p) => p.type === 'Makeup').length;
+    const hairBodyCount = active.filter((p) => p.type === 'Hair & Body').length;
     const miniCount = active.filter((p) => isSmallSize(p.size)).length;
     const panCount = active.filter((p) => p.status === 'Use Up First').length;
-    const alertCount = active.filter((p) => {
-      const f = computeFreshness(p);
-      return f.label === 'Past PAO — Check!' || f.label === 'Use Soon';
-    }).length;
 
     // Summary Strip
     const strip = document.getElementById('shelfSummaryStrip');
     const summaryItems = [
       { key: 'all', label: 'Active Products', value: active.length, extra: '' },
-      { key: 'skincare', label: 'Skincare', value: skincareCount, extra: '' },
+      { key: 'skincare', label: 'Face Skincare', value: skincareCount, extra: '' },
       { key: 'makeup', label: 'Makeup', value: makeupCount, extra: '' },
+      { key: 'hairbody', label: 'Hair & Body', value: hairBodyCount, extra: '' },
       { key: 'minis', label: 'Minis & Travel', value: miniCount, extra: '' },
-      { key: 'pan', label: 'Use Up First', value: panCount, extra: 'summary-pill--amber' },
-      { key: 'alerts', label: 'Freshness Alerts', value: alertCount, extra: alertCount > 0 ? 'summary-pill--alert' : '' },
+      { key: 'pan', label: 'Use Up First', value: panCount, extra: panCount > 0 ? 'summary-pill--amber' : '' },
     ];
 
     strip.innerHTML = summaryItems
@@ -245,9 +261,9 @@
         const isCurrent =
           (item.key === 'skincare' && state.filters.type === 'Skincare') ||
           (item.key === 'makeup' && state.filters.type === 'Makeup') ||
+          (item.key === 'hairbody' && state.filters.type === 'Hair & Body') ||
           (item.key === 'minis' && state.filters.size === 'Small') ||
-          (item.key === 'pan' && state.filters.status === 'Use Up First') ||
-          (item.key === 'alerts' && state.filters.status === 'Alerts');
+          (item.key === 'pan' && state.filters.status === 'Use Up First');
         return `
           <button type="button" class="summary-pill ${item.extra} ${isCurrent ? 'is-active' : ''}" data-quick-filter="${item.key}">
             <span class="summary-pill-value">${item.value}</span>
@@ -306,7 +322,7 @@
       return true;
     });
 
-    // Sort: Alerts first, then Skincare -> Makeup -> Hair & Body, then Step Order
+    // Sort: Skincare -> Makeup -> Hair & Body, then Step Order
     const typeRank = { Skincare: 1, Makeup: 2, 'Hair & Body': 3 };
     filtered.sort((a, b) => {
       const tr = (typeRank[a.type] || 9) - (typeRank[b.type] || 9);
@@ -433,8 +449,7 @@
     if (product.type !== 'Skincare') return false;
     if (!when.includes('pm') && !when.includes('weekly')) return false;
 
-    // Mask night: overnight mask applies on Mask & Reset
-    if (tags.includes('mask')) {
+    if (tags.includes('mask') && !tags.includes('daily')) {
       return focus.includes('mask');
     }
     if (tags.includes('exfoliate') && !tags.includes('daily')) {
@@ -443,12 +458,7 @@
     if (tags.includes('retinoid') && !tags.includes('daily')) {
       return focus.includes('retinoid');
     }
-    // Daily base steps (cleansers, hydrating serums, moisturizer)
-    if (tags.includes('daily') || tags.includes(focus) || tags === '') {
-      // On Mask night, note that overnight mask can replace regular cream, still helpful to show cream
-      return true;
-    }
-    return false;
+    return true;
   }
 
   function renderRoutine() {
@@ -479,7 +489,7 @@
       </div>
     `;
 
-    // AM Skincare Steps (active & opened, not backup/finished)
+    // AM Face Skincare Steps
     const amSteps = state.products
       .filter(
         (p) =>
@@ -490,7 +500,7 @@
       )
       .sort((a, b) => getStepOrder(a.category) - getStepOrder(b.category));
 
-    // PM Skincare Steps
+    // PM Face Skincare Steps
     const allPmCandidates = state.products
       .filter(
         (p) =>
@@ -516,7 +526,7 @@
       <div class="routine-card">
         <div class="routine-card-header">
           <div>
-            <h3 class="routine-card-title">Morning (AM) Skincare</h3>
+            <h3 class="routine-card-title">Morning (AM) Face Skincare</h3>
             <p class="routine-card-sub">Thin → Thick · ${amDoneCount} of ${amSteps.length} done today</p>
           </div>
           ${
@@ -527,22 +537,30 @@
         </div>
         <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${amPct}%"></div></div>
         <ol class="step-list">
-          ${amSteps.map((p, idx) => renderStepItem(p, `AM ${idx + 1}`, 'am', false)).join('')}
+          ${
+            amSteps.length > 0
+              ? amSteps.map((p, idx) => renderStepItem(p, `AM ${idx + 1}`, 'am', false)).join('')
+              : `<li class="step-item"><div class="step-body"><p class="step-desc" style="margin:0;">No AM face skincare products added yet — click <strong>Add Product</strong> anytime.</p></div></li>`
+          }
         </ol>
       </div>
 
       <div class="routine-card">
         <div class="routine-card-header">
           <div>
-            <h3 class="routine-card-title">Evening (PM) Skincare</h3>
+            <h3 class="routine-card-title">Evening (PM) Face Skincare</h3>
             <p class="routine-card-sub">${escapeHtml(selectedDayObj.focus)} · ${pmDoneCount} of ${
       pmTonightSteps.length
     } done</p>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
-            <button type="button" class="btn btn-soft btn-sm" id="toggleAllPmBtn">
-              ${state.showAllPm ? 'Hide Skipped' : `Show Skipped (${pmSkippedSteps.length})`}
-            </button>
+            ${
+              pmSkippedSteps.length > 0
+                ? `<button type="button" class="btn btn-soft btn-sm" id="toggleAllPmBtn">
+                     ${state.showAllPm ? 'Hide Skipped' : `Show Skipped (${pmSkippedSteps.length})`}
+                   </button>`
+                : ''
+            }
             ${
               pmDoneCount > 0
                 ? `<button type="button" class="btn btn-ghost btn-sm" data-reset-check="pm">Reset</button>`
@@ -552,7 +570,11 @@
         </div>
         <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pmPct}%"></div></div>
         <ol class="step-list">
-          ${pmTonightSteps.map((p, idx) => renderStepItem(p, `PM ${idx + 1}`, 'pm', false)).join('')}
+          ${
+            pmTonightSteps.length > 0
+              ? pmTonightSteps.map((p, idx) => renderStepItem(p, `PM ${idx + 1}`, 'pm', false)).join('')
+              : `<li class="step-item"><div class="step-body"><p class="step-desc" style="margin:0;">No PM face skincare products added yet.</p></div></li>`
+          }
           ${
             state.showAllPm
               ? pmSkippedSteps
@@ -609,7 +631,59 @@
 
       <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${makeupPct}%"></div></div>
       <ol class="step-list">
-        ${filteredMakeup.map((p, idx) => renderStepItem(p, `Step ${idx + 1}`, 'makeup', false)).join('')}
+        ${
+          filteredMakeup.length > 0
+            ? filteredMakeup.map((p, idx) => renderStepItem(p, `Step ${idx + 1}`, 'makeup', false)).join('')
+            : `<li class="step-item"><div class="step-body"><p class="step-desc" style="margin:0;">No makeup items tagged for <strong>${escapeHtml(
+                state.selectedMakeupLook
+              )}</strong> yet.</p></div></li>`
+        }
+      </ol>
+    `;
+
+    // Hair & Body Care Section
+    const hairBodyItems = state.products
+      .filter((p) => p.type === 'Hair & Body' && p.status !== 'Finished' && p.status !== 'Unopened Backup')
+      .sort((a, b) => getStepOrder(a.category) - getStepOrder(b.category));
+
+    const hbDoneCount = hairBodyItems.filter((p) => state.dailyChecks.hairBody[p.id]).length;
+    const hbPct = hairBodyItems.length ? Math.round((hbDoneCount / hairBodyItems.length) * 100) : 0;
+
+    const hbCard = document.getElementById('hairBodyRoutineCard');
+    hbCard.innerHTML = `
+      <div class="routine-card-header">
+        <div>
+          <h3 class="routine-card-title">Hair &amp; Body Care Routine</h3>
+          <p class="routine-card-sub">Body peel nights (Mon/Thu), daily body care &amp; wash-day hair order · ${hbDoneCount} of ${hairBodyItems.length} checked</p>
+        </div>
+        ${
+          hbDoneCount > 0
+            ? `<button type="button" class="btn btn-ghost btn-sm" data-reset-check="hairBody">Reset</button>`
+            : `<span class="badge badge-clay">${hairBodyItems.length} products</span>`
+        }
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${hbPct}%"></div></div>
+      <ol class="step-list">
+        ${
+          hairBodyItems.length > 0
+            ? hairBodyItems
+                .map((p) => {
+                  const isBody = (p.category || '').toLowerCase().includes('body');
+                  const tagLabel = isBody ? 'Body' : 'Hair';
+                  const isTonightHighlight =
+                    (selectedDayObj.focus.toLowerCase().includes('exfoliate') &&
+                      (p.tags || '').toLowerCase().includes('exfoliate')) ||
+                    (selectedDayObj.focus.toLowerCase().includes('mask') && !isBody);
+                  return renderStepItem(
+                    p,
+                    isTonightHighlight ? `${tagLabel} · Tonight` : tagLabel,
+                    'hairBody',
+                    false
+                  );
+                })
+                .join('')
+            : `<li class="step-item"><div class="step-body"><p class="step-desc" style="margin:0;">No hair or body products added yet.</p></div></li>`
+        }
       </ol>
     `;
   }
@@ -631,12 +705,12 @@
             ? ''
             : `<input type="checkbox" class="step-checkbox" data-check-bucket="${bucket}" data-check-id="${escapeHtml(
                 p.id
-              )}" ${checked ? 'checked' : ''} aria-label="Mark ${escapeHtml(p.name)} complete" />`
+              )}" ${checked ? 'checked' : ''} aria-label="Mark ${escapeHtml(getDisplayTitle(p))} complete" />`
         }
         <div class="step-body">
           <div class="step-header">
             <span class="step-num">${escapeHtml(stepLabel)}</span>
-            <span class="step-name">${escapeHtml(p.name)}</span>
+            <span class="step-name">${escapeHtml(getDisplayTitle(p))}</span>
             <span class="step-cat">${escapeHtml(p.category)}</span>
           </div>
           ${
@@ -648,7 +722,7 @@
           }
           <div class="step-tags">
             <span class="meta-tag">Grab from: ${escapeHtml(zoneShort)}</span>
-            <span class="meta-tag">${escapeHtml(p.size)}</span>
+            <span class="meta-tag">${escapeHtml(p.whenToUse || p.size)}</span>
             ${p.status === 'Use Up First' ? '<span class="badge badge-amber">Use Up First</span>' : ''}
             ${freshnessAlert}
           </div>
@@ -662,17 +736,14 @@
      ------------------------------------------------------------------------ */
   function renderWeekly() {
     const active = getActiveProducts();
-    const amKeyActives = active
+    const amHighlights = active
       .filter(
         (p) =>
           p.type === 'Skincare' &&
           p.status !== 'Unopened Backup' &&
-          (p.whenToUse || '').toLowerCase().includes('am') &&
-          (p.actives || '').trim() !== '' &&
-          !p.category.includes('Cleanser') &&
-          !p.category.includes('Moisturizer')
+          (p.whenToUse || '').toLowerCase().includes('am')
       )
-      .map((p) => p.name);
+      .map((p) => getDisplayTitle(p));
 
     const weekGrid = document.getElementById('weeklyCycleGrid');
     weekGrid.innerHTML = state.weekly
@@ -701,13 +772,13 @@
             </select>
 
             <div>
-              <div class="day-block-label">PM Active / Focus</div>
+              <div class="day-block-label">PM / Body &amp; Hair Focus</div>
               <p class="day-block-text">${escapeHtml(pmTreatments.join(', ') || 'Hydration & barrier')}</p>
             </div>
 
             <div>
-              <div class="day-block-label">AM Key Actives</div>
-              <p class="day-block-text">${escapeHtml(amKeyActives.join(', ') || 'Daily cleanser + SPF')}</p>
+              <div class="day-block-label">AM Highlights</div>
+              <p class="day-block-text">${escapeHtml(amHighlights.join(', ') || 'Daily staples')}</p>
             </div>
 
             <p class="day-note">${escapeHtml(dayObj.note)}</p>
@@ -744,7 +815,7 @@
         return `
           <div class="queue-item">
             <div>
-              <h4 class="queue-item-title">${escapeHtml(p.name)}</h4>
+              <h4 class="queue-item-title">${escapeHtml(getDisplayTitle(p))}</h4>
               <p class="queue-item-meta">
                 ${escapeHtml(p.size)}${p.amount ? ` (${escapeHtml(p.amount)})` : ''} · ${escapeHtml(
           p.category
@@ -763,27 +834,33 @@
 
   function getPmKeyTreatmentsForFocus(focus, activeProducts) {
     const f = focus.toLowerCase();
-    const pmCandidates = activeProducts.filter(
-      (p) => p.type === 'Skincare' && p.status !== 'Unopened Backup'
-    );
+    const open = activeProducts.filter((p) => p.status !== 'Unopened Backup');
     if (f.includes('exfoliate')) {
-      return pmCandidates
-        .filter((p) => (p.tags || '').toLowerCase().includes('exfoliate') && !p.category.includes('Moisturizer'))
-        .map((p) => p.name);
+      return open
+        .filter((p) => (p.tags || '').toLowerCase().includes('exfoliate'))
+        .map((p) => getDisplayTitle(p));
     }
     if (f.includes('retinoid')) {
-      return pmCandidates
-        .filter((p) => (p.tags || '').toLowerCase().includes('retinoid') && !p.category.includes('Moisturizer'))
-        .map((p) => p.name);
+      return open
+        .filter((p) => (p.tags || '').toLowerCase().includes('retinoid'))
+        .map((p) => getDisplayTitle(p));
     }
     if (f.includes('mask')) {
-      return pmCandidates
-        .filter((p) => (p.tags || '').toLowerCase().includes('mask'))
-        .map((p) => p.name);
+      return open
+        .filter(
+          (p) =>
+            (p.tags || '').toLowerCase().includes('mask') ||
+            (p.category || '').toLowerCase().includes('hair')
+        )
+        .map((p) => getDisplayTitle(p));
     }
-    return pmCandidates
-      .filter((p) => (p.tags || '').toLowerCase().includes('recovery'))
-      .map((p) => p.name);
+    return open
+      .filter(
+        (p) =>
+          (p.tags || '').toLowerCase().includes('recovery') ||
+          ((p.category || '').toLowerCase().includes('body') && (p.tags || '').toLowerCase().includes('daily'))
+      )
+      .map((p) => getDisplayTitle(p));
   }
 
   /* ------------------------------------------------------------------------
@@ -796,11 +873,14 @@
     const minisInDaily = active.filter(
       (p) => p.zone === 'Daily Grab (Counter/Vanity)' && isSmallSize(p.size)
     );
+    const missingOpenDate = active.filter((p) => p.status !== 'Unopened Backup' && !p.dateOpened);
     const expiringItems = active.filter((p) => {
       const f = computeFreshness(p);
       return f.label === 'Past PAO — Check!' || f.label === 'Use Soon';
     });
-    const backstockCount = active.filter((p) => p.zone === 'Backstock / Unopened').length;
+    const hairBodyDaily = active.filter(
+      (p) => p.type === 'Hair & Body' && p.zone === 'Daily Grab (Counter/Vanity)'
+    );
 
     const insightsEl = document.getElementById('spaceInsightsRow');
     insightsEl.innerHTML = `
@@ -812,7 +892,7 @@
         <p class="insight-body">
           ${
             minisInDaily.length === 0
-              ? 'Great separation! Zero small minis are buried in your Daily Grab counter zone.'
+              ? 'Great separation! Your travel/mini items are kept out of Daily Grab so they stop hiding behind tall bottles.'
               : `${minisInDaily.length} small item(s) are currently in Daily Grab — consider moving them to Mini & Sample Hub.`
           }
         </p>
@@ -824,19 +904,25 @@
         </h3>
         <p class="insight-body">
           ${
-            expiringItems.length === 0
-              ? 'Every open product on your vanity is well within its PAO window.'
-              : `${expiringItems.map((p) => p.name).join(', ')} — inspect or move to Daily Grab to finish.`
+            expiringItems.length > 0
+              ? `${expiringItems.map((p) => getDisplayTitle(p)).join(', ')} — inspect or move to Daily Grab to finish.`
+              : missingOpenDate.length > 0
+              ? `${missingOpenDate.length} open item(s) need an open date — tap Edit on My Shelf to start automatic PAO tracking.`
+              : 'Every open product on your vanity is well within its PAO window.'
           }
         </p>
       </div>
       <div class="insight-card">
         <h3 class="insight-title">
-          <span class="badge badge-slate">Shop Your Stash</span>
-          Backstock Reserve
+          <span class="badge badge-slate">Counter Tip</span>
+          Jumbo &amp; Body Care
         </h3>
         <p class="insight-body">
-          ${backstockCount} unopened backup${backstockCount === 1 ? '' : 's'} waiting in Backstock — check here before repurchasing.
+          ${
+            hairBodyDaily.length > 0
+              ? `${hairBodyDaily.length} Hair & Body staple(s) in Daily Grab — keep jumbo body pumps near the shower to free up face vanity space.`
+              : 'Your face vanity stays uncluttered with Hair & Body treatments stored separately.'
+          }
         </p>
       </div>
     `;
@@ -889,14 +975,14 @@
                         (p) => `
                       <li class="zone-item">
                         <div class="zone-item-info">
-                          <span class="zone-item-name">${escapeHtml(p.name)}</span>
+                          <span class="zone-item-name">${escapeHtml(getDisplayTitle(p))}</span>
                           <span class="zone-item-sub">${escapeHtml(p.size)}${
                           p.amount ? ` · ${escapeHtml(p.amount)}` : ''
                         } · ${escapeHtml(p.category)}</span>
                         </div>
                         <select class="zone-move-select" data-move-product-id="${escapeHtml(
                           p.id
-                        )}" aria-label="Move ${escapeHtml(p.name)} to another zone">
+                        )}" aria-label="Move ${escapeHtml(getDisplayTitle(p))} to another zone">
                           ${DATA.storageZones
                             .map(
                               (z) =>
@@ -922,7 +1008,7 @@
      TAB 5: HOW-TO & MIX CHECK
      ------------------------------------------------------------------------ */
   function productTextForRules(p) {
-    return [p.name, p.category, p.actives, p.notes, p.howToUse].join(' ').toLowerCase();
+    return [p.brand, p.name, p.category, p.actives, p.notes, p.howToUse].join(' ').toLowerCase();
   }
 
   function evaluateSelectedMix(selectedProducts) {
@@ -957,44 +1043,57 @@
       }
     }
 
-    // Sort: danger -> caution -> safe
     const sevOrder = { danger: 0, caution: 1, safe: 2 };
     verdicts.sort((a, b) => sevOrder[a.rule.severity] - sevOrder[b.rule.severity]);
     return verdicts;
   }
 
+  function getLayerSortScore(p) {
+    const t = productTextForRules(p);
+    // Specific orderings for user's real products
+    if (t.includes('tower 28') || t.includes('hypochlorous')) return 101;
+    if (t.includes('rose water')) return 102;
+    if (p.type === 'Skincare') return 100 + getStepOrder(p.category);
+    if (p.type === 'Makeup') return 200 + getStepOrder(p.category);
+    if (t.includes('body peel')) return 301;
+    if (t.includes('crème de corps') || t.includes('creme de corps')) return 302;
+    if (t.includes('dream coat')) return 401;
+    if (t.includes('mousse')) return 402;
+    if (t.includes('hair oil') || t.includes('elixir ultime')) return 403;
+    return 500 + getStepOrder(p.category);
+  }
+
   function renderMixTab() {
     const active = getActiveProducts().filter((p) => p.status !== 'Unopened Backup');
-    const skincare = active.filter((p) => p.type === 'Skincare');
-    const makeup = active.filter((p) => p.type !== 'Skincare');
+    const faceAndMakeup = active.filter((p) => p.type === 'Skincare' || p.type === 'Makeup');
+    const hairAndBody = active.filter((p) => p.type === 'Hair & Body');
 
-    // Keep only still-existing IDs
     state.selectedMixIds = state.selectedMixIds.filter((id) => active.some((p) => p.id === id));
 
     const groupsEl = document.getElementById('mixChipGroups');
     groupsEl.innerHTML = `
       <div>
-        <p class="mix-group-label">Skincare on Your Shelf</p>
+        <p class="mix-group-label">Face Skincare &amp; Makeup</p>
         <div class="mix-chips">
-          ${skincare
+          ${faceAndMakeup
             .map((p) => {
               const sel = state.selectedMixIds.includes(p.id);
               return `<button type="button" class="mix-chip ${sel ? 'is-selected' : ''}" data-mix-id="${escapeHtml(
                 p.id
-              )}">${escapeHtml(p.name)}</button>`;
+              )}">${escapeHtml(getDisplayTitle(p))}</button>`;
             })
             .join('')}
         </div>
       </div>
       <div>
-        <p class="mix-group-label">Makeup &amp; Other</p>
+        <p class="mix-group-label">Hair &amp; Body Care</p>
         <div class="mix-chips">
-          ${makeup
+          ${hairAndBody
             .map((p) => {
               const sel = state.selectedMixIds.includes(p.id);
               return `<button type="button" class="mix-chip ${sel ? 'is-selected' : ''}" data-mix-id="${escapeHtml(
                 p.id
-              )}">${escapeHtml(p.name)}</button>`;
+              )}">${escapeHtml(getDisplayTitle(p))}</button>`;
             })
             .join('')}
         </div>
@@ -1012,8 +1111,8 @@
         <p style="margin:0; font-size:0.88rem; color:var(--ink-secondary);">
           ${
             selectedProducts.length === 0
-              ? 'Select 2 or more products above (for example, <strong>2% BHA Liquid Exfoliant</strong> + <strong>Gentle 0.3% Retinol Night Serum</strong>, or <strong>Vitamin C</strong> + <strong>SPF 50</strong>) to see live compatibility and layering order.'
-              : `<strong>${escapeHtml(selectedProducts[0].name)}</strong> selected — tap one more product to check how they pair.`
+              ? 'Select 2 or more of your products above (for example, <strong>Color Wow Dream Coat</strong> + <strong>Kérastase Hair Oil</strong>, or <strong>Nécessaire Body Peel</strong> + <strong>Kiehl\'s Crème de Corps</strong>) to see live compatibility and layering order.'
+              : `<strong>${escapeHtml(getDisplayTitle(selectedProducts[0]))}</strong> selected — tap one more product to check how they pair.`
           }
         </p>
       `;
@@ -1028,13 +1127,7 @@
         ? '<span class="badge badge-amber">Heads Up</span> Mind the timing or layering order'
         : '<span class="badge badge-sage">Great Match</span> Safe to layer together';
 
-      // Recommended application order
-      const ordered = [...selectedProducts].sort((a, b) => {
-        const typeOrder = { Skincare: 1, Makeup: 2, 'Hair & Body': 3 };
-        const tDiff = (typeOrder[a.type] || 9) - (typeOrder[b.type] || 9);
-        if (tDiff !== 0) return tDiff;
-        return getStepOrder(a.category) - getStepOrder(b.category);
-      });
+      const ordered = [...selectedProducts].sort((a, b) => getLayerSortScore(a) - getLayerSortScore(b));
 
       resultsEl.innerHTML = `
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-weight:700; font-size:0.95rem;">
@@ -1054,7 +1147,9 @@
                     return `
                       <div class="verdict-item verdict-item--${v.rule.severity}">
                         <div class="verdict-top">
-                          <span class="verdict-pair">${escapeHtml(v.p1.name)} + ${escapeHtml(v.p2.name)}</span>
+                          <span class="verdict-pair">${escapeHtml(getDisplayTitle(v.p1))} + ${escapeHtml(
+                      getDisplayTitle(v.p2)
+                    )}</span>
                           <span class="badge ${badgeClass}">${escapeHtml(v.rule.verdict)}</span>
                         </div>
                         <p class="verdict-why">${escapeHtml(v.rule.why)}</p>
@@ -1068,19 +1163,19 @@
                      <span class="verdict-pair">No known ingredient conflicts</span>
                      <span class="badge badge-sage">SAFE TO LAYER</span>
                    </div>
-                   <p class="verdict-why">These products can be used in the same routine. Apply thinnest to thickest and wait a moment between layers.</p>
+                   <p class="verdict-why">These products can be used together. Apply in the recommended order below and let each layer settle.</p>
                  </div>`
           }
         </div>
         <div class="order-strip">
-          <div class="day-block-label">Recommended Layering Order</div>
+          <div class="day-block-label">Recommended Application Order</div>
           <div class="order-pills">
             ${ordered
               .map(
                 (p, idx) =>
                   `${idx > 0 ? '<span class="order-arrow">→</span>' : ''}<span class="order-step-pill">${
                     idx + 1
-                  }. ${escapeHtml(p.name)}</span>`
+                  }. ${escapeHtml(getDisplayTitle(p))}</span>`
               )
               .join('')}
           </div>
@@ -1131,7 +1226,7 @@
           ${alerts
             .map(
               (a) =>
-                `<p class="pao-detail"><strong>${escapeHtml(a.product.name)}</strong> — <span class="badge badge-${
+                `<p class="pao-detail"><strong>${escapeHtml(getDisplayTitle(a.product))}</strong> — <span class="badge badge-${
                   a.fresh.tone
                 }">${escapeHtml(a.fresh.label)}</span> (${escapeHtml(a.fresh.detail)})</p>`
             )
@@ -1200,10 +1295,20 @@
     populateCategorySelect(type, product ? product.category : '');
     document.getElementById('prodSize').value = product ? product.size : 'Full Size';
     document.getElementById('prodAmount').value = product ? product.amount : '';
-    document.getElementById('prodWhen').value = product ? product.whenToUse : 'AM & PM';
+
+    const whenSelect = document.getElementById('prodWhen');
+    const whenVal = product ? product.whenToUse : 'AM & PM';
+    if (whenVal && ![...whenSelect.options].some((o) => o.value === whenVal)) {
+      const opt = document.createElement('option');
+      opt.value = whenVal;
+      opt.textContent = whenVal;
+      whenSelect.appendChild(opt);
+    }
+    whenSelect.value = whenVal;
+
     populateZoneSelect(product ? product.zone : 'Daily Grab (Counter/Vanity)');
     document.getElementById('prodStatus').value = product ? product.status : 'Active';
-    document.getElementById('prodOpened').value = product ? product.dateOpened : TODAY_ISO;
+    document.getElementById('prodOpened').value = product ? product.dateOpened : '';
     document.getElementById('prodShelfLife').value = product ? product.shelfLifeMonths || 12 : 12;
     document.getElementById('prodTags').value = product ? product.tags : 'Daily';
     document.getElementById('prodActives').value = product ? product.actives : '';
@@ -1459,9 +1564,9 @@
       resetShelfFilters();
       if (key === 'skincare') state.filters.type = 'Skincare';
       if (key === 'makeup') state.filters.type = 'Makeup';
+      if (key === 'hairbody') state.filters.type = 'Hair & Body';
       if (key === 'minis') state.filters.size = 'Small';
       if (key === 'pan') state.filters.status = 'Use Up First';
-      if (key === 'alerts') state.filters.status = 'Alerts';
 
       document.getElementById('shelfSizeFilter').value = state.filters.size;
       document.getElementById('shelfStatusFilter').value = state.filters.status;
@@ -1564,6 +1669,7 @@
       if (e.target.matches('.step-checkbox')) {
         const bucket = e.target.dataset.checkBucket;
         const id = e.target.dataset.checkId;
+        if (!state.dailyChecks[bucket]) state.dailyChecks[bucket] = {};
         state.dailyChecks[bucket][id] = e.target.checked;
         saveDailyChecks();
         renderRoutine();
