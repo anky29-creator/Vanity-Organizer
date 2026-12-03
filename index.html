@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vanity &amp; Routine Organizer</title>
+  <meta
+    name="description"
+    content="Personal skincare, makeup, and vanity storage organizer linked to Google Sheets — with daily AM/PM routines, weekly skin cycling, storage zones, and ingredient mix checks."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f4ede4'/%3E%3Cpath d='M16 6l2.4 6.6L25 15l-6.6 2.4L16 24l-2.4-6.6L7 15l6.6-2.4L16 6z' fill='%23b5684f'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.3L19 10.2l-5.1 1.9L12 17.4l-1.9-5.3L5 10.2l5.1-1.9L12 3z" />
+              <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Vanity &amp; Routine Organizer</h1>
+            <p class="brand-subtitle">
+              <span class="sync-status-dot" aria-hidden="true"></span>
+              <span id="headerSyncCaption">Linked to Google Sheet</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" class="btn btn-secondary" id="openSyncModalBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            Sync Sheet
+          </button>
+          <a
+            id="openSheetHeaderLink"
+            href="https://docs.google.com/spreadsheets/d/19aoEi3HEDOzup-vTzOwjgRn7typNiFRm0gZ_-rHRhP4/edit"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-secondary"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <path d="M3 9h18" />
+              <path d="M9 21V9" />
+            </svg>
+            Google Sheet ↗
+          </a>
+          <button type="button" class="btn btn-primary" id="addProductBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+            Add Product
+          </button>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="Organizer sections">
+        <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="shelf" id="tab-shelf">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7h16" />
+            <path d="M4 17h16" />
+            <rect x="6" y="3" width="4" height="4" rx="1" />
+            <rect x="13" y="2" width="5" height="5" rx="1" />
+            <rect x="7" y="11" width="4" height="6" rx="1" />
+            <rect x="14" y="12" width="4" height="5" rx="1" />
+          </svg>
+          My Shelf
+          <span class="tab-count" id="shelfTabCount">0</span>
+        </button>
+
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="routine" id="tab-routine">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" />
+            <path d="M12 20v2" />
+            <path d="m4.93 4.93 1.41 1.41" />
+            <path d="m17.66 17.66 1.41 1.41" />
+            <path d="M2 12h2" />
+            <path d="M20 12h2" />
+            <path d="m6.34 17.66-1.41 1.41" />
+            <path d="m19.07 4.93-1.41 1.41" />
+          </svg>
+          Today's Routine
+        </button>
+
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="weekly" id="tab-weekly">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4" />
+            <path d="M8 2v4" />
+            <path d="M3 10h18" />
+          </svg>
+          Weekly Schedule
+        </button>
+
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="space" id="tab-space">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+            <path d="m3.3 7 8.7 5 8.7-5" />
+            <path d="M12 22V12" />
+          </svg>
+          Organize Space
+        </button>
+
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="mix" id="tab-mix">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 2v7.31" />
+            <path d="M14 9.3V1.99" />
+            <path d="M8.5 2h7" />
+            <path d="M14 9.3a6.5 6.5 0 1 1-4 0" />
+          </svg>
+          How-To &amp; Mix Check
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="container">
+      <!-- ===================== TAB 1: MY SHELF ===================== -->
+      <section class="tab-panel is-active" id="panel-shelf" role="tabpanel" aria-labelledby="tab-shelf">
+        <div class="section-header">
+          <div>
+            <h2 class="section-heading">My Shelf</h2>
+            <p class="section-lead">
+              Every skincare and makeup staple in one calm view — with live freshness tracking, storage zones, and pan priorities.
+            </p>
+          </div>
+          <a
+            href="https://docs.google.com/spreadsheets/d/19aoEi3HEDOzup-vTzOwjgRn7typNiFRm0gZ_-rHRhP4/edit#gid=0"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="sheet-tab-link"
+          >
+            Edit "My Shelf" in Google Sheets ↗
+          </a>
+        </div>
+
+        <div class="summary-strip" id="shelfSummaryStrip"></div>
+
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              type="search"
+              id="shelfSearchInput"
+              class="search-input"
+              placeholder="Search products, brands, actives, or notes..."
+              aria-label="Search shelf products"
+            />
+          </div>
+
+          <div class="segmented" id="shelfTypeFilter" role="group" aria-label="Filter by product type">
+            <button type="button" class="segmented-btn is-active" data-type="All">All</button>
+            <button type="button" class="segmented-btn" data-type="Skincare">Skincare</button>
+            <button type="button" class="segmented-btn" data-type="Makeup">Makeup</button>
+            <button type="button" class="segmented-btn" data-type="Hair & Body">Hair &amp; Body</button>
+          </div>
+
+          <select id="shelfSizeFilter" class="filter-select" aria-label="Filter by size">
+            <option value="All">All Sizes</option>
+            <option value="Full Size">Full Size</option>
+            <option value="Small">Minis &amp; Travel</option>
+            <option value="Mini / Sample">Mini / Sample</option>
+            <option value="Travel">Travel</option>
+          </select>
+
+          <select id="shelfZoneFilter" class="filter-select" aria-label="Filter by storage zone">
+            <option value="All">All Storage Zones</option>
+          </select>
+
+          <select id="shelfStatusFilter" class="filter-select" aria-label="Filter by status">
+            <option value="ActiveAll">Active Shelf</option>
+            <option value="Use Up First">Use Up First</option>
+            <option value="Alerts">Freshness Alerts</option>
+            <option value="Unopened Backup">Unopened Backup</option>
+            <option value="Finished">Finished</option>
+            <option value="All">Show Everything</option>
+          </select>
+        </div>
+
+        <div class="results-meta">
+          <span id="shelfResultsCount"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="clearFiltersBtn" style="display: none;">
+            Clear filters
+          </button>
+        </div>
+
+        <div class="product-grid" id="shelfProductGrid"></div>
+      </section>
+
+      <!-- ===================== TAB 2: TODAY'S ROUTINE ===================== -->
+      <section class="tab-panel" id="panel-routine" role="tabpanel" aria-labelledby="tab-routine">
+        <div class="section-header">
+          <div>
+            <h2 class="section-heading">Today's Routine</h2>
+            <p class="section-lead">
+              Step-by-step morning, evening, and makeup order — automatically adjusted to tonight's skin cycling focus.
+            </p>
+          </div>
+          <a
+            href="https://docs.google.com/spreadsheets/d/19aoEi3HEDOzup-vTzOwjgRn7typNiFRm0gZ_-rHRhP4/edit#gid=885179678"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="sheet-tab-link"
+          >
+            Open "AM &amp; PM Routine" Sheet ↗
+          </a>
+        </div>
+
+        <div class="today-banner" id="todayBanner"></div>
+
+        <div class="routine-grid" id="skincareRoutineGrid"></div>
+
+        <div class="routine-card routine-card--full" id="makeupRoutineCard"></div>
+      </section>
+
+      <!-- ===================== TAB 3: WEEKLY SCHEDULE ===================== -->
+      <section class="tab-panel" id="panel-weekly" role="tabpanel" aria-labelledby="tab-weekly">
+        <div class="section-header">
+          <div>
+            <h2 class="section-heading">Weekly Schedule</h2>
+            <p class="section-lead">
+              Rotate exfoliants and retinoids so actives never clash and your skin barrier stays calm, plus your mini "Use Up First" queue.
+            </p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-soft btn-sm" id="resetWeekChecksBtn">Reset Week Checks</button>
+            <a
+              href="https://docs.google.com/spreadsheets/d/19aoEi3HEDOzup-vTzOwjgRn7typNiFRm0gZ_-rHRhP4/edit#gid=1395166282"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="sheet-tab-link"
+            >
+              Open "Weekly Schedule" Sheet ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="week-grid" id="weeklyCycleGrid"></div>
+
+        <div class="panel-card">
+          <div class="routine-card-header" style="margin-bottom: 6px;">
+            <div>
+              <h3 class="routine-card-title">Mini &amp; "Use Up First" Focus Queue</h3>
+              <p class="routine-card-sub">
+                Finish open minis and priority items before opening backups from Backstock.
+              </p>
+            </div>
+            <span class="badge badge-amber" id="panQueueCount">0 items</span>
+          </div>
+          <div class="queue-list" id="panQueueList"></div>
+        </div>
+      </section>
+
+      <!-- ===================== TAB 4: ORGANIZE SPACE ===================== -->
+      <section class="tab-panel" id="panel-space" role="tabpanel" aria-labelledby="tab-space">
+        <div class="section-header">
+          <div>
+            <h2 class="section-heading">Organize Space</h2>
+            <p class="section-lead">
+              Keep big daily staples separated from tiny samples and occasional treatments so nothing gets lost on your vanity.
+            </p>
+          </div>
+          <a
+            href="https://docs.google.com/spreadsheets/d/19aoEi3HEDOzup-vTzOwjgRn7typNiFRm0gZ_-rHRhP4/edit#gid=543014568"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="sheet-tab-link"
+          >
+            Open "Storage Zones" Sheet ↗
+          </a>
+        </div>
+
+        <div class="insights-row" id="spaceInsightsRow"></div>
+
+        <div class="zones-grid" id="storageZonesGrid"></div>
+      </section>
+
+      <!-- ===================== TAB 5: HOW-TO & MIX CHECK ===================== -->
+      <section class="tab-panel" id="panel-mix" role="tabpanel" aria-labelledby="tab-mix">
+        <div class="section-header">
+          <div>
+            <h2 class="section-heading">How-To &amp; Mix Check</h2>
+            <p class="section-lead">
+              Tap products from your shelf to check ingredient conflicts, pilling risks, and exact layering order before you apply.
+            </p>
+          </div>
+          <a
+            href="https://docs.google.com/spreadsheets/d/19aoEi3HEDOzup-vTzOwjgRn7typNiFRm0gZ_-rHRhP4/edit#gid=997293844"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="sheet-tab-link"
+          >
+            Open "Conflict &amp; PAO Guide" Sheet ↗
+          </a>
+        </div>
+
+        <div class="mix-checker-card">
+          <div class="routine-card-header" style="margin-bottom: 4px;">
+            <div>
+              <h3 class="routine-card-title">Interactive Mix &amp; Layer Checker</h3>
+              <p class="routine-card-sub">
+                Select 2 or more products below to test whether they pair well, should be split AM/PM, or need a specific layering order.
+              </p>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" id="clearMixSelectionBtn">Clear Selection</button>
+          </div>
+
+          <div class="mix-chip-groups" id="mixChipGroups"></div>
+          <div class="mix-results-box" id="mixResultsBox"></div>
+        </div>
+
+        <div class="guides-two-col">
+          <div class="panel-card">
+            <div class="routine-card-header" style="margin-bottom: 4px;">
+              <div>
+                <h3 class="routine-card-title">Ingredient &amp; Formula Pairing Rules</h3>
+                <p class="routine-card-sub">Quick reference from your Google Sheet guide.</p>
+              </div>
+              <div class="segmented" id="ruleFilterGroup">
+                <button type="button" class="segmented-btn is-active" data-severity="all">All</button>
+                <button type="button" class="segmented-btn" data-severity="danger">Avoid</button>
+                <button type="button" class="segmented-btn" data-severity="caution">Caution</button>
+                <button type="button" class="segmented-btn" data-severity="safe">Power Pairs</button>
+              </div>
+            </div>
+            <div class="rule-table" id="pairingRulesList"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="routine-card-header" style="margin-bottom: 4px;">
+              <div>
+                <h3 class="routine-card-title">Shelf-Life (PAO) &amp; Freshness Guide</h3>
+                <p class="routine-card-sub">When to check or replace open beauty products.</p>
+              </div>
+            </div>
+            <div id="freshnessAuditBox"></div>
+            <div class="pao-grid" id="paoGuideList"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Vanity &amp; Routine Organizer · Changes save automatically on this device</span>
+      <a
+        href="https://docs.google.com/spreadsheets/d/19aoEi3HEDOzup-vTzOwjgRn7typNiFRm0gZ_-rHRhP4/edit"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open Linked Google Sheet ↗
+      </a>
+    </div>
+  </footer>
+
+  <!-- ===================== ADD / EDIT PRODUCT MODAL ===================== -->
+  <div class="modal-backdrop" id="productModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="productModalTitle">Add Product</h3>
+        <button type="button" class="modal-close" id="closeProductModalBtn" aria-label="Close modal">×</button>
+      </div>
+      <form id="productForm">
+        <div class="modal-body">
+          <input type="hidden" id="prodId" />
+          <div class="form-grid">
+            <div class="form-field form-field--full">
+              <label for="prodName">Product Name *</label>
+              <input type="text" id="prodName" required placeholder="e.g., Ceramide Barrier Repair Cream" />
+            </div>
+
+            <div class="form-field">
+              <label for="prodBrand">Brand / Subtitle</label>
+              <input type="text" id="prodBrand" placeholder="e.g., Kiehl's, Tower 28, Sample" />
+            </div>
+
+            <div class="form-field">
+              <label for="prodType">Type</label>
+              <select id="prodType">
+                <option value="Skincare">Skincare</option>
+                <option value="Makeup">Makeup</option>
+                <option value="Hair & Body">Hair &amp; Body</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="prodCategory">Step / Category</label>
+              <select id="prodCategory"></select>
+            </div>
+
+            <div class="form-field">
+              <label for="prodSize">Size</label>
+              <select id="prodSize">
+                <option value="Full Size">Full Size</option>
+                <option value="Mini / Sample">Mini / Sample</option>
+                <option value="Travel">Travel</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="prodAmount">Amount</label>
+              <input type="text" id="prodAmount" placeholder="e.g., 30 ml, 15 ml, 4 g" />
+            </div>
+
+            <div class="form-field">
+              <label for="prodWhen">When to Use</label>
+              <select id="prodWhen">
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+                <option value="AM & PM">AM &amp; PM</option>
+                <option value="Weekly">Weekly</option>
+                <option value="AM & Occasional">AM &amp; Occasional</option>
+                <option value="Occasional">Occasional</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="prodZone">Storage Zone</label>
+              <select id="prodZone"></select>
+            </div>
+
+            <div class="form-field">
+              <label for="prodStatus">Status</label>
+              <select id="prodStatus">
+                <option value="Active">Active</option>
+                <option value="Use Up First">Use Up First</option>
+                <option value="Unopened Backup">Unopened Backup</option>
+                <option value="Finished">Finished</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="prodOpened">Date Opened</label>
+              <input type="date" id="prodOpened" />
+            </div>
+
+            <div class="form-field">
+              <label for="prodShelfLife">Shelf Life (Months PAO)</label>
+              <input type="number" id="prodShelfLife" min="1" max="60" value="12" />
+            </div>
+
+            <div class="form-field">
+              <label for="prodTags">Night / Look Tags</label>
+              <input type="text" id="prodTags" placeholder="e.g., Daily, Retinoid Night, 5-Min Everyday" />
+            </div>
+
+            <div class="form-field">
+              <label for="prodActives">Key Actives</label>
+              <input type="text" id="prodActives" placeholder="e.g., Vitamin C, Retinol, BHA, Ceramides" />
+            </div>
+
+            <div class="form-field form-field--full">
+              <label for="prodHowTo">How to Use</label>
+              <textarea id="prodHowTo" placeholder="Quick application steps or wait time..."></textarea>
+            </div>
+
+            <div class="form-field form-field--full">
+              <label for="prodNotes">Notes</label>
+              <textarea id="prodNotes" placeholder="Storage tips, formula base (water/silicone), or finish notes..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-danger-text" id="deleteProductBtn" style="display: none;">
+            Remove Product
+          </button>
+          <div style="display: flex; gap: 10px; margin-left: auto;">
+            <button type="button" class="btn btn-secondary" id="cancelProductModalBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Product</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== GOOGLE SHEET SYNC MODAL ===================== -->
+  <div class="modal-backdrop" id="syncModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+    <div class="modal" style="max-width: 540px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="syncModalTitle">Google Sheet Connection</h3>
+        <button type="button" class="modal-close" id="closeSyncModalBtn" aria-label="Close modal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="sync-status-box" id="syncStatusBox">
+          Connected to your Vanity &amp; Routine Google Sheet. Your shelf is preloaded with all products, routines, storage zones, and compatibility rules.
+        </div>
+
+        <p style="margin: 0 0 8px; font-size: 0.9rem; font-weight: 600;">
+          Want one-click live refresh from Google Sheets?
+        </p>
+        <ol class="sync-steps">
+          <li>Open your <a href="https://docs.google.com/spreadsheets/d/19aoEi3HEDOzup-vTzOwjgRn7typNiFRm0gZ_-rHRhP4/edit" target="_blank" rel="noopener noreferrer">Google Sheet ↗</a>.</li>
+          <li>Click <strong>Share</strong> → under General access choose <strong>Anyone with the link (Viewer)</strong>.</li>
+          <li>Come back here and tap <strong>Pull Latest from Sheet</strong> whenever you edit rows in Google Sheets.</li>
+        </ol>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 18px;">
+          <button type="button" class="btn btn-primary" id="pullFromSheetBtn">
+            Pull Latest from Google Sheet
+          </button>
+          <button type="button" class="btn btn-secondary" id="downloadCsvBtn">
+            Download Shelf as Spreadsheet CSV
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="resetSnapshotBtn">
+            Restore Default Google Sheet Snapshot
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
